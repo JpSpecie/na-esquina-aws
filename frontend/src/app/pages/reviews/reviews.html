@@ -1,0 +1,80 @@
+<div class="container pagina estreita">
+  @if (vendedor(); as v) {
+    <a [routerLink]="['/vendedor', v.id]" class="voltar">Voltar para {{ v.nome }}</a>
+  } @else {
+    <a routerLink="/" class="voltar">Voltar para a lista</a>
+  }
+
+  @if (carregando()) {
+    <p class="estado" role="status">Carregando…</p>
+  } @else if (erroPagina()) {
+    <div class="aviso-erro" role="alert"><p>{{ erroPagina() }}</p></div>
+  } @else if (vendedor(); as v) {
+    <header class="reviews-topo">
+      <h1>Avaliações de {{ v.nome }}</h1>
+      <p><app-star-rating [media]="v.media" [total]="v.total_avaliacoes" /></p>
+    </header>
+
+    <section class="bloco" aria-labelledby="titulo-form">
+      <h2 id="titulo-form">Deixe sua avaliação</h2>
+
+      <form (submit)="enviar($event)" novalidate>
+        <fieldset class="nota">
+          <legend>Nota</legend>
+          <div class="nota-estrelas">
+            @for (n of estrelas; track n) {
+              <input type="radio" name="nota" [id]="'nota-' + n" [value]="n" [checked]="nota() === n" (change)="nota.set(n)" />
+              <label [for]="'nota-' + n" [class.on]="n <= nota()" [attr.aria-label]="n + (n === 1 ? ' estrela' : ' estrelas')">★</label>
+            }
+          </div>
+        </fieldset>
+
+        <div class="campo">
+          <label for="autor">Seu nome</label>
+          <input id="autor" type="text" maxlength="80" autocomplete="name" [value]="autor()" (input)="autor.set($any($event.target).value)" />
+        </div>
+
+        <div class="campo">
+          <label for="comentario">Comentário (opcional)</label>
+          <textarea id="comentario" rows="4" maxlength="500" [value]="comentario()" (input)="comentario.set($any($event.target).value)"></textarea>
+          <span class="suave contador">{{ comentario().length }} de 500 caracteres</span>
+        </div>
+
+        @if (erroForm()) {
+          <p class="aviso-erro" role="alert">{{ erroForm() }}</p>
+        }
+        @if (enviado()) {
+          <p class="aviso-ok" role="status">Avaliação enviada. Obrigado!</p>
+        }
+
+        <button type="submit" class="botao" [disabled]="enviando()">
+          {{ enviando() ? 'Enviando…' : 'Enviar avaliação' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="bloco" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista">O que as pessoas disseram</h2>
+      @if (avaliacoes().length === 0) {
+        <p class="suave">Ainda não há avaliações. Seja o primeiro a avaliar.</p>
+      } @else {
+        <ul class="avaliacoes">
+          @for (a of avaliacoes(); track a.id) {
+            <li class="avaliacao">
+              <p class="avaliacao-topo">
+                <strong>{{ a.autor }}</strong>
+                <span class="estrelas-fixas" [attr.aria-label]="'Nota ' + a.nota + ' de 5'">
+                  <span aria-hidden="true">{{ '★'.repeat(a.nota) }}</span>
+                </span>
+                <span class="suave">{{ a.criado_em | dataBr }}</span>
+              </p>
+              @if (a.comentario) {
+                <p>{{ a.comentario }}</p>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>

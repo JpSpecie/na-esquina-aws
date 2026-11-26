@@ -1,0 +1,113 @@
+<div class="container pagina">
+  <a routerLink="/" class="voltar">Voltar para a lista</a>
+
+  @if (carregando()) {
+    <p class="estado" role="status">Carregando…</p>
+  } @else if (erro()) {
+    <div class="aviso-erro" role="alert">
+      <p>{{ erro() }}</p>
+      <button type="button" class="botao-sec" (click)="irParaHome()">Voltar para a lista</button>
+    </div>
+  } @else if (vendedor(); as v) {
+    <header class="detalhe-topo">
+      <span class="card-icone grande" aria-hidden="true">
+        <app-categoria-foto [nome]="v.categoria" [icone]="v.categoria_icone" />
+      </span>
+      <div>
+        <h1>{{ v.nome }}</h1>
+        <p class="detalhe-linha">
+          <span class="pill">{{ v.categoria }}</span>
+          <app-star-rating [media]="v.media" [total]="v.total_avaliacoes" />
+        </p>
+        @if (v.descricao) {
+          <p class="descricao">{{ v.descricao }}</p>
+        }
+      </div>
+    </header>
+
+    <div class="detalhe-grid">
+      <div class="detalhe-principal">
+        <section class="bloco" aria-labelledby="titulo-cardapio">
+          <h2 id="titulo-cardapio">Cardápio</h2>
+          @if (v.produtos.length === 0) {
+            <p class="suave">Este vendedor ainda não cadastrou produtos.</p>
+          } @else {
+            <ul class="cardapio">
+              @for (p of v.produtos; track p.id) {
+                <li class="item" [class.off]="!p.disponivel">
+                  <div class="item-linha">
+                    <span class="nome">{{ p.nome }}</span>
+                    <span class="pontos" aria-hidden="true"></span>
+                    <span class="preco">{{ p.preco | brl }}</span>
+                  </div>
+                  @if (p.descricao || !p.disponivel) {
+                    <p class="item-desc">
+                      {{ p.descricao }}
+                      @if (!p.disponivel) {
+                        <strong class="indisp"> Indisponível no momento</strong>
+                      }
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="bloco" aria-labelledby="titulo-avaliacoes">
+          <h2 id="titulo-avaliacoes">Avaliações</h2>
+          @if (ultimas().length === 0) {
+            <p class="suave">Ainda não há avaliações. Seja o primeiro a avaliar.</p>
+          } @else {
+            <ul class="avaliacoes">
+              @for (a of ultimas(); track a.id) {
+                <li class="avaliacao">
+                  <p class="avaliacao-topo">
+                    <strong>{{ a.autor }}</strong>
+                    <span class="estrelas-fixas" [attr.aria-label]="'Nota ' + a.nota + ' de 5'">
+                      <span aria-hidden="true">{{ '★'.repeat(a.nota) }}</span>
+                    </span>
+                    <span class="suave">{{ a.criado_em | dataBr }}</span>
+                  </p>
+                  @if (a.comentario) {
+                    <p>{{ a.comentario }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          <a class="botao" [routerLink]="['/vendedor', v.id, 'avaliacoes']">
+            {{ v.total_avaliacoes > 3 ? 'Ver todas e avaliar' : 'Avaliar este vendedor' }}
+          </a>
+        </section>
+      </div>
+
+      <aside class="detalhe-lateral">
+        <section class="bloco" aria-labelledby="titulo-info">
+          <h2 id="titulo-info">Informações</h2>
+          <dl class="info">
+            @if (v.endereco) {
+              <div><dt>Endereço</dt><dd>{{ v.endereco }}</dd></div>
+            }
+            @if (v.horario) {
+              <div><dt>Horário</dt><dd>{{ v.horario }}</dd></div>
+            }
+            @if (v.telefone) {
+              <div><dt>Telefone</dt><dd>{{ v.telefone }}</dd></div>
+            }
+            <div>
+              <dt>Localização</dt>
+              <dd>
+                {{ v.latitude }}, {{ v.longitude }}<br />
+                <a [href]="linkOpenStreetMap(v)" target="_blank" rel="noopener noreferrer">Abrir no OpenStreetMap</a>
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <div class="mapa-detalhe">
+          <app-vendor-map [vendedores]="noMapa()" />
+        </div>
+      </aside>
+    </div>
+  }
+</div>

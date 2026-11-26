@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  NaEsquina - Camada de BANCO DE DADOS. Amazon RDS PostgreSQL
+  em sub-redes isoladas, sem acesso publico.
+
+Parameters:
+  NetworkStackName:
+    Type: String
+    Default: naesquina
+    Description: Prefixo das exportacoes da pilha de rede.
+
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+
+  MultiAZ:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false", "true"]
+
+  MasterUsername:
+    Type: String
+    Default: postgres
+
+  MasterPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+    MaxLength: 64
+    AllowedPattern: "[a-zA-Z0-9]*"
+    ConstraintDescription: Use 12 a 64 letras e numeros.
+
+Conditions:
+  UsaMultiAz: !Equals [!Ref MultiAZ, "true"]
+
+Resources:
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Sub-redes isoladas do banco NaEsquina
+      SubnetIds:
+        - Fn::ImportValue: !Sub "${NetworkStackName}-DbSubnetA"
+        - Fn::ImportValue: !Sub "${NetworkStackName}-DbSubnetB"
+      Tags:
+        - Key: Name
+          Value: naesquina-db-subnets
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: naesquina-db
+      DBName: naesquina
+      Engine: postgres
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: !Ref MasterUsername
+      MasterUserPassword: !Ref MasterPassword
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups:
+        - Fn::ImportValue: !Sub "${NetworkStackName}-DbSecurityGroupId"
+      PubliclyAccessible: false
+      MultiAZ: !If [UsaMultiAz, true, false]
+      BackupRetentionPeriod: 7
+      DeletionProtection: false
+      AutoMinorVersionUpgrade: true
+      EnablePerformanceInsights: false
+      Tags:
+        - Key: Name
+          Value: naesquina-db
+        - Key: Projeto
+          Value: NaEsquina
+
+Outputs:
+  DbEndpoint:
+    Description: Use como DB_HOST no .env da aplicacao
+    Value: !GetAtt Database.Endpoint.Address
+    Export:
+      Name: !Sub "${AWS::StackName}-DbEndpoint"
+
+  DbPort:
+    Value: !GetAtt Database.Endpoint.Port

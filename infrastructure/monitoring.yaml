@@ -1,0 +1,236 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  NaEsquina - MONITORAMENTO. Topico SNS com e-mail, alarmes do CloudWatch (CPU, erros 5xx, instancias
+  nao saudaveis, RDS), dashboard e, opcionalmente, CloudTrail e AWS Budgets (podem estar bloqueados
+  no Learner Lab: deixe 'false' se a criacao falhar). Alarmes e SNS ficam na camada gratuita.
+
+Parameters:
+  ApplicationStackName:
+    Type: String
+    Default: naesquina-application
+  AlertEmail:
+    Type: String
+    AllowedPattern: '[^@\s]+@[^@\s]+\.[^@\s]+'
+    ConstraintDescription: Informe um e-mail valido.
+    Description: Recebe os alarmes. Voce precisa CONFIRMAR a assinatura no e-mail que o SNS enviar.
+  DbInstanceId:
+    Type: String
+    Default: naesquina-db
+  StorageStackName:
+    Type: String
+    Default: naesquina-storage
+  CreateTrail:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Cria a trilha do CloudTrail entregando os logs no bucket S3.
+  CreateBudget:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Cria o orcamento mensal no AWS Budgets com alerta por e-mail.
+  BudgetLimitUsd:
+    Type: Number
+    Default: 30
+
+Conditions:
+  CriaTrilha: !Equals [!Ref CreateTrail, 'true']
+  CriaOrcamento: !Equals [!Ref CreateBudget, 'true']
+
+Resources:
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: naesquina-alertas
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }
+
+  # ------------------------------------------------------------ Alarmes
+  AlarmCpuAsg:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: naesquina-cpu-alta-servidores
+      AlarmDescription: CPU media dos servidores acima de 80% por 10 minutos
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions:
+        - { Name: AutoScalingGroupName, Value: { 'Fn::ImportValue': !Sub '${ApplicationStackName}-AsgName' } }
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  AlarmAlb5xx:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: naesquina-erros-5xx
+      AlarmDescription: Mais de 5 erros 5xx em 1 minuto (gerados pelo balanceador ou pelos servidores)
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+        - { Name: LoadBalancer, Value: { 'Fn::ImportValue': !Sub '${ApplicationStackName}-AlbFullName' } }
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  AlarmUnhealthy:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: naesquina-instancia-nao-saudavel
+      AlarmDescription: Pelo menos uma instancia reprovou no health check /health
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: { 'Fn::ImportValue': !Sub '${ApplicationStackName}-AlbFullName' } }
+        - { Name: TargetGroup, Value: { 'Fn::ImportValue': !Sub '${ApplicationStackName}-TgFullName' } }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  AlarmRdsCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: naesquina-rds-cpu-alta
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref DbInstanceId }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  AlarmRdsConexoes:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: naesquina-rds-conexoes-altas
+      AlarmDescription: Conexoes ao banco acima de 60 (a db.t4g.micro suporta poucas)
+      Namespace: AWS/RDS
+      MetricName: DatabaseConnections
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref DbInstanceId }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 60
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  AlarmRdsEspaco:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: naesquina-rds-pouco-espaco
+      AlarmDescription: Menos de 2 GiB livres no disco do banco
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref DbInstanceId }]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 2147483648
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  # ------------------------------------------------------------ Dashboard
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: NaEsquina
+      DashboardBody: !Sub
+        - |
+          {
+            "widgets": [
+              { "type": "metric", "x": 0, "y": 0, "width": 12, "height": 6,
+                "properties": { "title": "Requisicoes e erros 5xx (balanceador)", "region": "${AWS::Region}", "view": "timeSeries", "stat": "Sum", "period": 60,
+                  "metrics": [
+                    ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "${Alb}"],
+                    ["AWS/ApplicationELB", "HTTPCode_Target_5XX_Count", "LoadBalancer", "${Alb}"],
+                    ["AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", "LoadBalancer", "${Alb}"] ] } },
+              { "type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
+                "properties": { "title": "Latencia p95 (segundos)", "region": "${AWS::Region}", "view": "timeSeries", "stat": "p95", "period": 60,
+                  "metrics": [ ["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", "${Alb}"] ] } },
+              { "type": "metric", "x": 0, "y": 6, "width": 12, "height": 6,
+                "properties": { "title": "Instancias saudaveis x nao saudaveis", "region": "${AWS::Region}", "view": "timeSeries", "stat": "Average", "period": 60,
+                  "metrics": [
+                    ["AWS/ApplicationELB", "HealthyHostCount", "LoadBalancer", "${Alb}", "TargetGroup", "${Tg}"],
+                    ["AWS/ApplicationELB", "UnHealthyHostCount", "LoadBalancer", "${Alb}", "TargetGroup", "${Tg}"] ] } },
+              { "type": "metric", "x": 12, "y": 6, "width": 12, "height": 6,
+                "properties": { "title": "Auto Scaling: instancias em servico", "region": "${AWS::Region}", "view": "timeSeries", "stat": "Average", "period": 60,
+                  "metrics": [
+                    ["AWS/AutoScaling", "GroupInServiceInstances", "AutoScalingGroupName", "${Asg}"],
+                    ["AWS/AutoScaling", "GroupDesiredCapacity", "AutoScalingGroupName", "${Asg}"] ] } },
+              { "type": "metric", "x": 0, "y": 12, "width": 12, "height": 6,
+                "properties": { "title": "CPU dos servidores (%)", "region": "${AWS::Region}", "view": "timeSeries", "stat": "Average", "period": 300,
+                  "metrics": [ ["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", "${Asg}"] ] } },
+              { "type": "metric", "x": 12, "y": 12, "width": 12, "height": 6,
+                "properties": { "title": "Banco RDS: CPU (%) e conexoes", "region": "${AWS::Region}", "view": "timeSeries", "stat": "Average", "period": 300,
+                  "metrics": [
+                    ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", "${Db}"],
+                    ["AWS/RDS", "DatabaseConnections", "DBInstanceIdentifier", "${Db}"] ] } },
+              { "type": "alarm", "x": 0, "y": 18, "width": 24, "height": 4,
+                "properties": { "title": "Estado dos alarmes", "alarms": [
+                  "${A1}", "${A2}", "${A3}", "${A4}", "${A5}", "${A6}" ] } }
+            ]
+          }
+        - Alb: { 'Fn::ImportValue': !Sub '${ApplicationStackName}-AlbFullName' }
+          Tg: { 'Fn::ImportValue': !Sub '${ApplicationStackName}-TgFullName' }
+          Asg: { 'Fn::ImportValue': !Sub '${ApplicationStackName}-AsgName' }
+          Db: !Ref DbInstanceId
+          A1: !GetAtt AlarmCpuAsg.Arn
+          A2: !GetAtt AlarmAlb5xx.Arn
+          A3: !GetAtt AlarmUnhealthy.Arn
+          A4: !GetAtt AlarmRdsCpu.Arn
+          A5: !GetAtt AlarmRdsConexoes.Arn
+          A6: !GetAtt AlarmRdsEspaco.Arn
+
+  # ------------------------------------------------------------ Opcionais
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Condition: CriaTrilha
+    Properties:
+      TrailName: naesquina-trail
+      S3BucketName: { 'Fn::ImportValue': !Sub '${StorageStackName}-BucketName' }
+      IsLogging: true
+      IncludeGlobalServiceEvents: true
+      IsMultiRegionTrail: false
+      EnableLogFileValidation: true
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Condition: CriaOrcamento
+    Properties:
+      Budget:
+        BudgetName: naesquina-mensal
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref BudgetLimitUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  DashboardNome:
+    Description: CloudWatch > Dashboards > NaEsquina
+    Value: NaEsquina

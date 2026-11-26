@@ -1,0 +1,202 @@
+<div class="container pagina">
+  <a routerLink="/" class="voltar">Voltar para o site</a>
+  <h1>Administração</h1>
+
+  @if (!admin.logado()) {
+    <section class="bloco estreita-bloco" aria-labelledby="t-login">
+      <h2 id="t-login">Entrar</h2>
+      <p class="suave">Informe a chave de administrador definida no servidor (variável <code>ADMIN_KEY</code>).</p>
+      <form (submit)="entrar($event)" novalidate>
+        <div class="campo">
+          <label for="chave">Chave de administrador</label>
+          <input id="chave" type="password" autocomplete="off" [value]="chaveDigitada()" (input)="chaveDigitada.set($any($event.target).value)" />
+        </div>
+        @if (erro()) {
+          <p class="aviso-erro" role="alert">{{ erro() }}</p>
+        }
+        <button type="submit" class="botao" [disabled]="ocupado()">{{ ocupado() ? 'Verificando…' : 'Entrar' }}</button>
+      </form>
+    </section>
+  } @else {
+    <div class="admin-barra">
+      <div class="abas" role="tablist">
+        <button type="button" role="tab" [attr.aria-selected]="aba() === 'vendedores'" [class.ativa]="aba() === 'vendedores'" (click)="trocarAba('vendedores')">Vendedores</button>
+        <button type="button" role="tab" [attr.aria-selected]="aba() === 'avaliacoes'" [class.ativa]="aba() === 'avaliacoes'" (click)="trocarAba('avaliacoes')">Avaliações</button>
+      </div>
+      <button type="button" class="botao-sec" (click)="sair()">Sair</button>
+    </div>
+
+    @if (erro()) {
+      <p class="aviso-erro" role="alert">{{ erro() }}</p>
+    }
+    @if (mensagem()) {
+      <p class="aviso-ok" role="status">{{ mensagem() }}</p>
+    }
+
+    @if (aba() === 'vendedores') {
+      @if (formVendedor(); as f) {
+        <section class="bloco" aria-labelledby="t-form-v">
+          <h2 id="t-form-v">{{ editandoId() === null ? 'Novo vendedor' : 'Editar vendedor' }}</h2>
+          <form (submit)="salvarVendedor($event)" novalidate class="form-grid">
+            <div class="campo cheio">
+              <label for="v-nome">Nome</label>
+              <input id="v-nome" type="text" maxlength="120" [value]="f.nome" (input)="campoVendedor('nome', $any($event.target).value)" />
+            </div>
+            <div class="campo">
+              <label for="v-cat">Categoria</label>
+              <select id="v-cat" [value]="f.categoria_id" (change)="campoVendedor('categoria_id', $any($event.target).value)">
+                @for (c of categorias(); track c.id) {
+                  <option [value]="c.id" [selected]="c.id === f.categoria_id">{{ c.icone }} {{ c.nome }}</option>
+                }
+              </select>
+            </div>
+            <div class="campo">
+              <label for="v-tel">Telefone</label>
+              <input id="v-tel" type="text" maxlength="20" [value]="f.telefone" (input)="campoVendedor('telefone', $any($event.target).value)" />
+            </div>
+            <div class="campo cheio">
+              <label for="v-end">Endereço</label>
+              <input id="v-end" type="text" maxlength="200" [value]="f.endereco" (input)="campoVendedor('endereco', $any($event.target).value)" />
+            </div>
+            <div class="campo">
+              <label for="v-lat">Latitude</label>
+              <input id="v-lat" type="text" inputmode="decimal" placeholder="-22.9035" [value]="f.latitude" (input)="campoVendedor('latitude', $any($event.target).value)" />
+            </div>
+            <div class="campo">
+              <label for="v-lng">Longitude</label>
+              <input id="v-lng" type="text" inputmode="decimal" placeholder="-43.1768" [value]="f.longitude" (input)="campoVendedor('longitude', $any($event.target).value)" />
+            </div>
+            <div class="campo cheio">
+              <label for="v-hor">Horário de funcionamento</label>
+              <input id="v-hor" type="text" maxlength="80" [value]="f.horario" (input)="campoVendedor('horario', $any($event.target).value)" />
+            </div>
+            <div class="campo cheio">
+              <label for="v-desc">Descrição</label>
+              <textarea id="v-desc" rows="3" maxlength="1000" [value]="f.descricao" (input)="campoVendedor('descricao', $any($event.target).value)"></textarea>
+            </div>
+            <div class="acoes cheio">
+              <button type="submit" class="botao" [disabled]="ocupado()">Salvar</button>
+              <button type="button" class="botao-sec" (click)="cancelarVendedor()">Cancelar</button>
+            </div>
+          </form>
+        </section>
+      } @else {
+        <p><button type="button" class="botao" (click)="novoVendedor()">+ Novo vendedor</button></p>
+      }
+
+      <section class="bloco" aria-labelledby="t-lista-v">
+        <h2 id="t-lista-v">Vendedores cadastrados ({{ vendedores().length }})</h2>
+        <div class="tabela-rolagem">
+          <table class="tabela">
+            <thead>
+              <tr><th>Nome</th><th>Categoria</th><th>Avaliações</th><th><span class="sr-only">Ações</span></th></tr>
+            </thead>
+            <tbody>
+              @for (v of vendedores(); track v.id) {
+                <tr>
+                  <td>{{ v.nome }}</td>
+                  <td>{{ v.categoria_icone }} {{ v.categoria }}</td>
+                  <td>{{ v.total_avaliacoes }}</td>
+                  <td class="acoes-linha">
+                    <button type="button" class="link" (click)="abrirCardapio(v.id)">Cardápio</button>
+                    <button type="button" class="link" (click)="editarVendedor(v)">Editar</button>
+                    <button type="button" class="link perigo" (click)="excluirVendedor(v)">Excluir</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (selecionado(); as s) {
+        <section class="bloco" aria-labelledby="t-cardapio-a">
+          <div class="admin-barra">
+            <h2 id="t-cardapio-a">Cardápio de {{ s.nome }}</h2>
+            <button type="button" class="botao-sec" (click)="fecharCardapio()">Fechar</button>
+          </div>
+
+          @if (s.produtos.length === 0) {
+            <p class="suave">Nenhum produto cadastrado.</p>
+          } @else {
+            <div class="tabela-rolagem">
+              <table class="tabela">
+                <thead>
+                  <tr><th>Produto</th><th>Preço</th><th>Disponível</th><th><span class="sr-only">Ações</span></th></tr>
+                </thead>
+                <tbody>
+                  @for (p of s.produtos; track p.id) {
+                    <tr>
+                      <td>{{ p.nome }}</td>
+                      <td>{{ p.preco | brl }}</td>
+                      <td>{{ p.disponivel ? 'Sim' : 'Não' }}</td>
+                      <td class="acoes-linha">
+                        <button type="button" class="link" (click)="editarProduto(p)">Editar</button>
+                        <button type="button" class="link perigo" (click)="excluirProduto(p.id, p.nome)">Excluir</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <h3 class="sub">{{ produtoEditandoId() === null ? 'Novo produto' : 'Editar produto' }}</h3>
+          @if (formProduto(); as p) {
+            <form (submit)="salvarProduto($event)" novalidate class="form-grid">
+              <div class="campo">
+                <label for="p-nome">Nome</label>
+                <input id="p-nome" type="text" maxlength="120" [value]="p.nome" (input)="campoProduto('nome', $any($event.target).value)" />
+              </div>
+              <div class="campo">
+                <label for="p-preco">Preço (R$)</label>
+                <input id="p-preco" type="text" inputmode="decimal" placeholder="12,50" [value]="p.preco" (input)="campoProduto('preco', $any($event.target).value)" />
+              </div>
+              <div class="campo cheio">
+                <label for="p-desc">Descrição</label>
+                <input id="p-desc" type="text" maxlength="300" [value]="p.descricao" (input)="campoProduto('descricao', $any($event.target).value)" />
+              </div>
+              <label class="check cheio">
+                <input type="checkbox" [checked]="p.disponivel" (change)="campoProduto('disponivel', $any($event.target).checked)" />
+                Disponível hoje
+              </label>
+              <div class="acoes cheio">
+                <button type="submit" class="botao" [disabled]="ocupado()">Salvar produto</button>
+                @if (produtoEditandoId() !== null) {
+                  <button type="button" class="botao-sec" (click)="cancelarProduto()">Cancelar edição</button>
+                }
+              </div>
+            </form>
+          }
+        </section>
+      }
+    } @else {
+      <section class="bloco" aria-labelledby="t-aval">
+        <h2 id="t-aval">Avaliações recebidas ({{ avaliacoes().length }})</h2>
+        @if (avaliacoes().length === 0) {
+          <p class="suave">Nenhuma avaliação ainda.</p>
+        } @else {
+          <div class="tabela-rolagem">
+            <table class="tabela">
+              <thead>
+                <tr><th>Data</th><th>Vendedor</th><th>Autor</th><th>Nota</th><th>Comentário</th><th><span class="sr-only">Ações</span></th></tr>
+              </thead>
+              <tbody>
+                @for (a of avaliacoes(); track a.id) {
+                  <tr>
+                    <td>{{ a.criado_em | dataBr }}</td>
+                    <td>{{ a.vendedor }}</td>
+                    <td>{{ a.autor }}</td>
+                    <td>{{ a.nota }} ★</td>
+                    <td>{{ a.comentario }}</td>
+                    <td class="acoes-linha"><button type="button" class="link perigo" (click)="excluirAvaliacao(a)">Excluir</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

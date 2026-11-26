@@ -1,0 +1,79 @@
+<section class="hero">
+  <div class="container">
+    <p class="eyebrow">Rio de Janeiro · comida de rua</p>
+    <h1>Tem comida boa<br />na sua <em>esquina</em>.</h1>
+    <p class="hero-texto">Veja quem está vendendo por perto, confira o cardápio e leia o que o pessoal achou. Depois é só ir comer.</p>
+
+    <form class="busca" role="search" (submit)="buscarAgora($event)">
+      <label class="sr-only" for="busca">Buscar vendedor pelo nome</label>
+      <input
+        id="busca"
+        type="search"
+        placeholder="Buscar vendedor pelo nome"
+        maxlength="80"
+        autocomplete="off"
+        [value]="busca()"
+        (input)="aoDigitar($any($event.target).value)"
+      />
+      <button type="submit" class="busca-ir" aria-label="Buscar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14" /><path d="m13 6 6 6-6 6" />
+        </svg>
+      </button>
+    </form>
+
+    @if (categorias().length > 0) {
+      <div class="chips" role="group" aria-label="Filtrar por categoria">
+        <button type="button" class="chip" [class.ativo]="categoria() === null" [attr.aria-pressed]="categoria() === null" (click)="escolherCategoria(null)">
+          Tudo
+        </button>
+        @for (c of categorias(); track c.id) {
+          <button type="button" class="chip" [class.ativo]="categoria() === c.id" [attr.aria-pressed]="categoria() === c.id" (click)="escolherCategoria(c.id)">
+            <span class="ponto" [style.background]="cor(c.id)" aria-hidden="true"></span>
+            {{ c.nome }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<div class="container secao-topo">
+  <div>
+    <p class="eyebrow">01 — Onde comer</p>
+    <h2>Perto de <em>você</em></h2>
+  </div>
+  @if (!erro()) {
+    <p class="contagem" role="status">
+      {{ vendedores().length }} {{ vendedores().length === 1 ? 'vendedor encontrado' : 'vendedores encontrados' }}
+    </p>
+  }
+</div>
+
+<div class="container home-grid">
+  <section class="home-lista" aria-label="Lista de vendedores">
+    @if (erro()) {
+      <div class="aviso-erro" role="alert">
+        <p>{{ erro() }}</p>
+        <button type="button" class="botao-sec" (click)="carregar()">Tentar de novo</button>
+      </div>
+    } @else if (carregando() && vendedores().length === 0) {
+      <p class="estado" role="status">Carregando vendedores…</p>
+    } @else {
+      <ul class="lista">
+        @for (v of vendedores(); track v.id) {
+          <li><app-vendor-card [vendedor]="v" /></li>
+        } @empty {
+          <li class="estado">
+            Nenhum vendedor encontrado. Tente outro nome ou
+            <button type="button" class="link" (click)="limparFiltros()">limpe os filtros</button>.
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <aside class="mapa-col" aria-label="Mapa">
+    <app-vendor-map [vendedores]="vendedores()" (selecionar)="abrir($event)" />
+  </aside>
+</div>

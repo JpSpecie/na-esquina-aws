@@ -1,0 +1,18 @@
+FOTOS DAS CATEGORIAS
+====================
+Coloque aqui UMA foto por categoria, em JPG, com EXATAMENTE estes nomes:
+
+  lanches.jpg          (hambúrguer, cachorro-quente, sanduíche)
+  churrasquinho.jpg    (espetinho na brasa)
+  doces.jpg            (brigadeiro, doces caseiros)
+  salgados.jpg         (pastel, coxinha, tapioca)
+  bebidas.jpg          (caldo de cana, suco, refrigerante gelado)
+  pratos-tipicos.jpg   (marmita, feijoada, prato feito)
+
+Dicas
+- Tamanho sugerido: 800 x 800 px (quadrada) e menos de 200 KB cada.
+- Use fotos livres de uso, como as do Unsplash (unsplash.com) ou Pexels (pexels.com).
+  Evite fotos de pessoas reconhecíveis. Cite a fonte na apresentação.
+- Se uma foto estiver faltando ou com nome errado, o site mostra o emoji da categoria.
+- Categoria nova? O nome do arquivo é o nome da categoria sem acentos, em minúsculas,
+  com hífen no lugar de espaço (ex.: "Frutos do Mar" -> frutos-do-mar.jpg).
