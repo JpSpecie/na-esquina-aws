@@ -1,0 +1,61 @@
+<div class="container pagina estreita-media">
+  <a routerLink="/" class="voltar">Continuar comprando</a>
+  <h1>Seu carrinho</h1>
+
+  @if (carrinho.itens().length === 0) {
+    <section class="bloco vazio">
+      <p class="suave">Seu carrinho está vazio.</p>
+      <a routerLink="/" class="botao">Ver vendedores</a>
+    </section>
+  } @else {
+    @for (g of carrinho.grupos(); track g.vendedor_id) {
+      <section class="bloco" [attr.aria-label]="'Itens de ' + g.vendedor">
+        <h2 class="sub-vendedor">
+          <a [routerLink]="['/vendedor', g.vendedor_id]">{{ g.vendedor }}</a>
+        </h2>
+        <ul class="linhas">
+          @for (i of g.itens; track i.produto_id) {
+            <li class="linha-carrinho">
+              <div class="linha-nome">
+                <strong>{{ i.nome }}</strong>
+                <span class="suave">{{ i.preco | brl }} cada</span>
+              </div>
+              <div class="stepper" role="group" [attr.aria-label]="'Quantidade de ' + i.nome">
+                <button type="button" (click)="carrinho.alterar(i.produto_id, -1)" [attr.aria-label]="'Diminuir ' + i.nome">−</button>
+                <span aria-live="polite">{{ i.quantidade }}</span>
+                <button type="button" (click)="carrinho.alterar(i.produto_id, 1)" [attr.aria-label]="'Aumentar ' + i.nome" [disabled]="i.quantidade >= 20">+</button>
+              </div>
+              <strong class="linha-preco">{{ i.preco * i.quantidade | brl }}</strong>
+              <button type="button" class="link perigo" (click)="carrinho.remover(i.produto_id)" [attr.aria-label]="'Remover ' + i.nome">Remover</button>
+            </li>
+          }
+        </ul>
+        @if (carrinho.grupos().length > 1) {
+          <p class="subtotal">Subtotal: <strong>{{ g.subtotal | brl }}</strong></p>
+        }
+      </section>
+    }
+
+    <section class="bloco" aria-labelledby="t-resumo">
+      <h2 id="t-resumo">Resumo</h2>
+      <div class="campo">
+        <label for="obs">Observação para o vendedor (opcional)</label>
+        <textarea id="obs" rows="2" maxlength="200" placeholder="Ex.: sem cebola" [value]="observacao()" (input)="observacao.set($any($event.target).value)"></textarea>
+      </div>
+      <p class="total-linha">Total <strong>{{ carrinho.total() | brl }}</strong></p>
+      <p class="suave dica">O pagamento é feito direto ao vendedor, na retirada. Os preços são conferidos de novo ao finalizar.</p>
+      @if (carrinho.grupos().length > 1) {
+        <p class="suave dica">Você está comprando de {{ carrinho.grupos().length }} vendedores: cada um recebe o seu próprio pedido.</p>
+      }
+
+      @if (erro()) {
+        <p class="aviso-erro" role="alert">{{ erro() }}</p>
+      }
+
+      <div class="acoes">
+        <button type="button" class="botao" [disabled]="enviando()" (click)="finalizar()">{{ enviando() ? 'Enviando…' : 'Finalizar pedido' }}</button>
+        <button type="button" class="botao-sec" (click)="carrinho.limpar()">Esvaziar carrinho</button>
+      </div>
+    </section>
+  }
+</div>

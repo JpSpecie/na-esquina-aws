@@ -26,3 +26,13 @@ export class DataBrPipe implements PipeTransform {
     return this.fmt.format(new Date(valor));
   }
 }
+
+// Data e hora: "2026-11-23T14:05:00" -> "23/11/2026 14:05"
+@Pipe({ name: 'dataHoraBr' })
+export class DataHoraBrPipe implements PipeTransform {
+  private readonly fmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  transform(valor: string): string {
+    // O banco guarda sem fuso; sem o "Z" o navegador interpreta como horário local.
+    return this.fmt.format(new Date(valor));
+  }
+}

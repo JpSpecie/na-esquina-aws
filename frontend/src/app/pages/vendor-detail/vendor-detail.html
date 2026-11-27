@@ -11,7 +11,7 @@
   } @else if (vendedor(); as v) {
     <header class="detalhe-topo">
       <span class="card-icone grande" aria-hidden="true">
-        <app-categoria-foto [nome]="v.categoria" [icone]="v.categoria_icone" />
+        <app-categoria-foto [nome]="v.categoria" [icone]="v.categoria_icone" [foto]="v.foto_url" />
       </span>
       <div>
         <h1>{{ v.nome }}</h1>
@@ -32,6 +32,9 @@
           @if (v.produtos.length === 0) {
             <p class="suave">Este vendedor ainda não cadastrou produtos.</p>
           } @else {
+            @if (ehMeuNegocio(v)) {
+              <p class="suave dica">Este é o seu negócio. <a routerLink="/painel">Editar o cardápio</a></p>
+            }
             <ul class="cardapio">
               @for (p of v.produtos; track p.id) {
                 <li class="item" [class.off]="!p.disponivel">
@@ -39,6 +42,17 @@
                     <span class="nome">{{ p.nome }}</span>
                     <span class="pontos" aria-hidden="true"></span>
                     <span class="preco">{{ p.preco | brl }}</span>
+                    @if (p.disponivel && !ehMeuNegocio(v)) {
+                      @if (carrinho.qtd(p.id) === 0) {
+                        <button type="button" class="add" (click)="adicionar(v, p)" [attr.aria-label]="'Adicionar ' + p.nome + ' ao carrinho'">Adicionar</button>
+                      } @else {
+                        <span class="stepper pequeno" role="group" [attr.aria-label]="'Quantidade de ' + p.nome">
+                          <button type="button" (click)="carrinho.alterar(p.id, -1)" [attr.aria-label]="'Diminuir ' + p.nome">−</button>
+                          <span aria-live="polite">{{ carrinho.qtd(p.id) }}</span>
+                          <button type="button" (click)="carrinho.alterar(p.id, 1)" [attr.aria-label]="'Aumentar ' + p.nome" [disabled]="carrinho.qtd(p.id) >= 20">+</button>
+                        </span>
+                      }
+                    }
                   </div>
                   @if (p.descricao || !p.disponivel) {
                     <p class="item-desc">
@@ -51,6 +65,9 @@
                 </li>
               }
             </ul>
+          }
+          @if (carrinho.quantidade() > 0) {
+            <a class="botao ver-carrinho" routerLink="/carrinho">Ver carrinho ({{ carrinho.quantidade() }})</a>
           }
         </section>
 

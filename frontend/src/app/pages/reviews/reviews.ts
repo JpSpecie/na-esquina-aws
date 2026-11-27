@@ -27,7 +27,6 @@ export class Reviews {
 
   // Campos do formulário
   protected readonly nota = signal(0);
-  protected readonly autor = signal('');
   protected readonly comentario = signal('');
   protected readonly enviando = signal(false);
   protected readonly erroForm = signal('');
@@ -46,18 +45,15 @@ export class Reviews {
 
     // Validação no navegador (a API valida de novo: nunca confie só no front-end).
     if (this.nota() < 1) return this.erroForm.set('Escolha uma nota de 1 a 5 estrelas.');
-    const autor = this.autor().trim();
-    if (autor.length < 2) return this.erroForm.set('Informe seu nome (mínimo de 2 letras).');
     if (this.comentario().length > 500) return this.erroForm.set('O comentário pode ter no máximo 500 caracteres.');
 
     this.erroForm.set('');
     this.enviando.set(true);
     try {
       await firstValueFrom(
-        this.api.criarAvaliacao(Number(this.id()), { autor, nota: this.nota(), comentario: this.comentario().trim() })
+        this.api.criarAvaliacao(Number(this.id()), { nota: this.nota(), comentario: this.comentario().trim() })
       );
       this.nota.set(0);
-      this.autor.set('');
       this.comentario.set('');
       this.enviado.set(true);
       await this.carregar(Number(this.id()), false);

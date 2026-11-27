@@ -1,52 +1,49 @@
-AWSTemplateFormatVersion: "2010-09-09"
+AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  NaEsquina - Camada de BANCO DE DADOS. Amazon RDS PostgreSQL
-  em sub-redes isoladas, sem acesso publico.
+  NaEsquina - Camada de BANCO DE DADOS. Amazon RDS PostgreSQL (db.t4g.micro, 20 GB)
+  em sub-redes isoladas, sem acesso publico, aceitando conexoes somente da aplicacao.
+  Backup automatico de 7 dias. Single-AZ por padrao; Multi-AZ opcional (parametro).
+  ATENCAO: este stack COBRA por hora enquanto existir (veja README / estimativa de custos).
 
 Parameters:
   NetworkStackName:
     Type: String
-    Default: naesquina
-    Description: Prefixo das exportacoes da pilha de rede.
-
+    Default: naesquina-network
+    Description: Nome da pilha criada com network.yaml
   DbInstanceClass:
     Type: String
     Default: db.t4g.micro
-
   MultiAZ:
     Type: String
-    Default: "false"
-    AllowedValues: ["false", "true"]
-
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Use 'true' so na implantacao final e nos testes de disponibilidade (dobra o custo).
   MasterUsername:
     Type: String
     Default: postgres
-
   MasterPassword:
     Type: String
     NoEcho: true
     MinLength: 12
     MaxLength: 64
-    AllowedPattern: "[a-zA-Z0-9]*"
-    ConstraintDescription: Use 12 a 64 letras e numeros.
+    AllowedPattern: '[a-zA-Z0-9]*'
+    ConstraintDescription: Use 12 a 64 letras e numeros (sem simbolos).
+    Description: Senha do banco. Anote - ela vai no .env da aplicacao (DB_PASSWORD).
 
 Conditions:
-  UsaMultiAz: !Equals [!Ref MultiAZ, "true"]
+  UsaMultiAz: !Equals [!Ref MultiAZ, 'true']
 
 Resources:
   DbSubnetGroup:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
       DBSubnetGroupDescription: Sub-redes isoladas do banco NaEsquina
-      SubnetIds:
-        - Fn::ImportValue: !Sub "${NetworkStackName}-DbSubnetA"
-        - Fn::ImportValue: !Sub "${NetworkStackName}-DbSubnetB"
-      Tags:
-        - Key: Name
-          Value: naesquina-db-subnets
+      SubnetIds: !Split [',', { 'Fn::ImportValue': !Sub '${NetworkStackName}-DbSubnetIds' }]
+      Tags: [{ Key: Name, Value: naesquina-db-subnets }]
 
   Database:
     Type: AWS::RDS::DBInstance
+    # Ambiente academico: ao apagar a pilha o banco e apagado junto (evita cobranca esquecida).
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
     Properties:
@@ -54,14 +51,14 @@ Resources:
       DBName: naesquina
       Engine: postgres
       DBInstanceClass: !Ref DbInstanceClass
-      AllocatedStorage: "20"
+      AllocatedStorage: '20'
       StorageType: gp3
       StorageEncrypted: true
       MasterUsername: !Ref MasterUsername
       MasterUserPassword: !Ref MasterPassword
       DBSubnetGroupName: !Ref DbSubnetGroup
       VPCSecurityGroups:
-        - Fn::ImportValue: !Sub "${NetworkStackName}-DbSecurityGroupId"
+        - { 'Fn::ImportValue': !Sub '${NetworkStackName}-DbSgId' }
       PubliclyAccessible: false
       MultiAZ: !If [UsaMultiAz, true, false]
       BackupRetentionPeriod: 7
@@ -69,17 +66,13 @@ Resources:
       AutoMinorVersionUpgrade: true
       EnablePerformanceInsights: false
       Tags:
-        - Key: Name
-          Value: naesquina-db
-        - Key: Projeto
-          Value: NaEsquina
+        - { Key: Name, Value: naesquina-db }
+        - { Key: Projeto, Value: NaEsquina }
 
 Outputs:
   DbEndpoint:
     Description: Use como DB_HOST no .env da aplicacao
     Value: !GetAtt Database.Endpoint.Address
-    Export:
-      Name: !Sub "${AWS::StackName}-DbEndpoint"
-
+    Export: { Name: !Sub '${AWS::StackName}-DbEndpoint' }
   DbPort:
     Value: !GetAtt Database.Endpoint.Port

@@ -17,6 +17,7 @@ interface FormVendedor {
   longitude: string;
   horario: string;
   telefone: string;
+  foto_url: string;
 }
 interface FormProduto {
   nome: string;
@@ -25,7 +26,7 @@ interface FormProduto {
   disponivel: boolean;
 }
 
-const VENDEDOR_VAZIO: FormVendedor = { nome: '', descricao: '', endereco: '', categoria_id: null, latitude: '', longitude: '', horario: '', telefone: '' };
+const VENDEDOR_VAZIO: FormVendedor = { nome: '', descricao: '', endereco: '', categoria_id: null, latitude: '', longitude: '', horario: '', telefone: '', foto_url: '' };
 const PRODUTO_VAZIO: FormProduto = { nome: '', descricao: '', preco: '', disponivel: true };
 
 // Área administrativa simples: protegida por uma chave (sem login complexo).
@@ -147,6 +148,7 @@ export class Admin implements OnInit {
       longitude: String(v.longitude),
       horario: v.horario ?? '',
       telefone: v.telefone ?? '',
+      foto_url: v.foto_url ?? '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -174,6 +176,8 @@ export class Admin implements OnInit {
     if (f.nome.trim().length < 2) return this.erro.set('Informe o nome (mínimo de 2 letras).');
     if (f.categoria_id === null) return this.erro.set('Escolha uma categoria.');
     if (f.latitude.trim() === '' || !Number.isFinite(lat) || lat < -90 || lat > 90) return this.erro.set('Latitude deve estar entre -90 e 90.');
+    const foto = f.foto_url.trim();
+    if (foto && !/^(https:\/\/\S+|\/img\/\S+)$/.test(foto)) return this.erro.set('A URL da foto deve começar com https:// ou /img/.');
     if (f.longitude.trim() === '' || !Number.isFinite(lng) || lng < -180 || lng > 180) return this.erro.set('Longitude deve estar entre -180 e 180.');
 
     const dados = {
@@ -185,6 +189,7 @@ export class Admin implements OnInit {
       longitude: lng,
       horario: f.horario.trim() || null,
       telefone: f.telefone.trim() || null,
+      foto_url: f.foto_url.trim() || null,
     };
 
     this.ocupado.set(true);

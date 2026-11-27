@@ -8,6 +8,9 @@ import { VendorMap } from '../../components/vendor-map/vendor-map';
 import { VendedorDetalhe } from '../../models';
 import { BrlPipe, DataBrPipe } from '../../pipes/format.pipes';
 import { ApiService, mensagemDeErro } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
+import { CartService } from '../../services/cart.service';
+import { Produto } from '../../models';
 
 // Página do vendedor: dados, localização, cardápio e últimas avaliações.
 @Component({
@@ -19,6 +22,8 @@ export class VendorDetail {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly titulo = inject(Title);
+  protected readonly auth = inject(AuthService);
+  protected readonly carrinho = inject(CartService);
 
   // O :id da rota chega aqui automaticamente (withComponentInputBinding).
   readonly id = input.required<string>();
@@ -41,6 +46,14 @@ export class VendorDetail {
 
   protected linkOpenStreetMap(v: VendedorDetalhe): string {
     return `https://www.openstreetmap.org/?mlat=${v.latitude}&mlon=${v.longitude}#map=18/${v.latitude}/${v.longitude}`;
+  }
+
+  protected ehMeuNegocio(v: VendedorDetalhe): boolean {
+    return this.auth.usuario()?.vendedor_id === v.id;
+  }
+
+  protected adicionar(v: VendedorDetalhe, p: Produto): void {
+    this.carrinho.adicionar(p, v.id, v.nome);
   }
 
   protected irParaHome(): void {

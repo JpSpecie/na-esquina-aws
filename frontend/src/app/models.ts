@@ -15,6 +15,7 @@ export interface Vendedor {
   longitude: number;
   horario: string | null;
   telefone: string | null;
+  foto_url: string | null;
   categoria_id: number;
   categoria: string;
   categoria_icone: string | null;
@@ -44,7 +45,7 @@ export interface VendedorDetalhe extends Vendedor {
 }
 
 export interface NovaAvaliacao {
-  autor: string;
+  autor?: string; // o servidor usa o nome da conta logada
   nota: number;
   comentario: string;
 }
@@ -54,3 +55,60 @@ export interface AvaliacaoAdmin extends Avaliacao {
   vendedor_id: number;
   vendedor: string;
 }
+
+// ---------- Login, carrinho e pedidos ----------
+export type Papel = 'cliente' | 'vendedor';
+
+export interface Usuario {
+  id: number;
+  nome: string;
+  email: string;
+  papel: Papel;
+  vendedor_id: number | null;
+}
+
+export interface RespostaAuth {
+  token: string;
+  usuario: Usuario;
+}
+
+export interface ItemCarrinho {
+  produto_id: number;
+  nome: string;
+  preco: number;
+  quantidade: number;
+  vendedor_id: number;
+  vendedor: string;
+}
+
+export type StatusPedido = 'recebido' | 'preparando' | 'pronto' | 'entregue' | 'cancelado';
+
+export interface ItemPedido {
+  nome: string;
+  preco_unit: number;
+  quantidade: number;
+}
+
+export interface Pedido {
+  id: number;
+  vendedor_id: number;
+  vendedor: string;
+  cliente: string;
+  total: number;
+  status: StatusPedido;
+  observacao: string | null;
+  criado_em: string;
+  itens: ItemPedido[];
+}
+
+export interface NegocioDetalhe extends Vendedor {
+  produtos: Produto[];
+}
+
+export const ROTULO_STATUS: Record<StatusPedido, string> = {
+  recebido: 'Recebido',
+  preparando: 'Em preparo',
+  pronto: 'Pronto para retirar',
+  entregue: 'Entregue',
+  cancelado: 'Cancelado',
+};

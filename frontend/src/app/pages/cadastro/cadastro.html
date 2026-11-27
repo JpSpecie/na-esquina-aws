@@ -1,0 +1,75 @@
+<div class="container pagina estreita">
+  <section class="bloco auth-bloco" aria-labelledby="t-cad">
+    <p class="eyebrow">Crie sua conta</p>
+    <h1 id="t-cad">Entre na <em>esquina</em></h1>
+
+    <form (submit)="cadastrar($event)" novalidate>
+      <fieldset class="papel">
+        <legend class="sr-only">Tipo de conta</legend>
+        <label class="papel-opcao" [class.on]="papel() === 'cliente'">
+          <input type="radio" name="papel" value="cliente" [checked]="papel() === 'cliente'" (change)="papel.set('cliente')" />
+          <strong>Quero comprar</strong>
+          <span class="suave">Encontre vendedores e peça pelo carrinho.</span>
+        </label>
+        <label class="papel-opcao" [class.on]="papel() === 'vendedor'">
+          <input type="radio" name="papel" value="vendedor" [checked]="papel() === 'vendedor'" (change)="papel.set('vendedor')" />
+          <strong>Sou vendedor</strong>
+          <span class="suave">Cadastre seu ponto, monte o cardápio e receba pedidos.</span>
+        </label>
+      </fieldset>
+
+      <div class="campo">
+        <label for="nome">Seu nome</label>
+        <input id="nome" type="text" autocomplete="name" maxlength="80" [value]="nome()" (input)="nome.set($any($event.target).value)" />
+      </div>
+      <div class="campo">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="email" maxlength="120" [value]="email()" (input)="email.set($any($event.target).value)" />
+      </div>
+      <div class="campo">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" autocomplete="new-password" maxlength="72" [value]="senha()" (input)="senha.set($any($event.target).value)" />
+        <span class="suave contador">Mínimo de 8 caracteres.</span>
+      </div>
+
+      @if (papel() === 'vendedor') {
+        <h2 class="sub">Seu negócio</h2>
+        <div class="campo">
+          <label for="negocio">Nome do negócio</label>
+          <input id="negocio" type="text" maxlength="120" [value]="negocio()" (input)="negocio.set($any($event.target).value)" />
+        </div>
+        <div class="campo">
+          <label for="categoria">Categoria</label>
+          <select id="categoria" (change)="categoriaId.set(+$any($event.target).value)">
+            @for (c of categorias(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === categoriaId()">{{ c.icone }} {{ c.nome }}</option>
+            }
+          </select>
+        </div>
+        <div class="campo">
+          <label for="endereco">Endereço (opcional)</label>
+          <input id="endereco" type="text" maxlength="200" [value]="endereco()" (input)="endereco.set($any($event.target).value)" />
+        </div>
+        <div class="form-grid">
+          <div class="campo">
+            <label for="telefone">Telefone (opcional)</label>
+            <input id="telefone" type="text" maxlength="20" [value]="telefone()" (input)="telefone.set($any($event.target).value)" />
+          </div>
+          <div class="campo">
+            <label for="horario">Horário (opcional)</label>
+            <input id="horario" type="text" maxlength="80" placeholder="Seg-Sex 11h-20h" [value]="horario()" (input)="horario.set($any($event.target).value)" />
+          </div>
+        </div>
+        <p class="suave dica">A localização no mapa pode ser ajustada depois, no painel do vendedor.</p>
+      }
+
+      @if (erro()) {
+        <p class="aviso-erro" role="alert">{{ erro() }}</p>
+      }
+
+      <button type="submit" class="botao largo" [disabled]="ocupado()">{{ ocupado() ? 'Criando conta…' : 'Criar conta' }}</button>
+    </form>
+
+    <p class="auth-troca">Já tem conta? <a routerLink="/entrar">Entrar</a></p>
+  </section>
+</div>

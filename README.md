@@ -40,7 +40,33 @@ NaEsquina/
    ```
    Abra http://localhost:4200
 
+## Login, vendedores e carrinho
+
+- Para usar o site é preciso **criar conta** (`/cadastro`) e **entrar** (`/entrar`). Só `/health`, `/api/auth/*` e `/api/categorias` são abertas.
+- Conta **cliente**: vê os vendedores, monta o carrinho, finaliza o pedido (pagamento direto ao vendedor, na retirada), acompanha e cancela pedidos (enquanto "Recebido") e avalia.
+- Conta **vendedor**: ao se cadastrar já cria o seu negócio. No **Meu negócio** (`/painel`) cria, edita, marca como indisponível e **exclui itens** do cardápio, vê e atende os pedidos recebidos e edita os dados do ponto.
+- Segurança: senha com bcrypt, login por token JWT (8 h), limite de tentativas por IP, cada vendedor só mexe no próprio negócio, e o **preço do pedido é sempre recalculado no servidor**.
+- `JWT_SECRET` é obrigatório no `backend/.env` (texto longo e aleatório). Sem ele o login fica desativado.
+- Banco já existente? Rode `database/migracao_login_carrinho.sql` (não apaga nada).
+
 ## Endpoints da API
+
+Todas exigem `Authorization: Bearer <token>`, exceto `/health`, `/api/auth/*` e `/api/categorias`.
+
+| Método | Rota                              | Descrição                                          |
+|--------|-----------------------------------|----------------------------------------------------|
+| POST   | /api/auth/registro                | Cria conta `{nome, email, senha, papel, negocio?}` |
+| POST   | /api/auth/login                   | Entra `{email, senha}` e recebe o token            |
+| GET    | /api/auth/eu                      | Conta do token atual                               |
+| POST   | /api/pedidos                      | Finaliza o carrinho `{itens:[{produto_id,quantidade}], observacao}` |
+| GET    | /api/pedidos                      | Minhas compras                                     |
+| PATCH  | /api/pedidos/:id/cancelar         | Cancela (só se ainda "recebido")                   |
+| GET/PUT| /api/meu-negocio                  | Vendedor: ver/editar o próprio negócio             |
+| POST   | /api/meu-negocio/produtos         | Vendedor: cria item                                |
+| PUT/DELETE | /api/meu-negocio/produtos/:id | Vendedor: edita/exclui item (só os dele)           |
+| GET    | /api/meu-negocio/pedidos          | Vendedor: pedidos recebidos                        |
+| PATCH  | /api/meu-negocio/pedidos/:id      | Vendedor: muda status `{status}`                   |
+
 
 | Método | Rota                              | Descrição                                          |
 |--------|-----------------------------------|----------------------------------------------------|
@@ -77,8 +103,9 @@ Sem chave configurada no servidor, as rotas administrativas respondem 503. Em pr
 Com a API rodando e o banco populado:
 ```bash
 bash backend/tests/test_api.sh http://localhost:3000 SUA_ADMIN_KEY
+bash backend/tests/test_login_carrinho.sh http://localhost:3000
 ```
-O script cria, edita e apaga seus próprios registros (não altera os dados do seed) e mostra OK/FALHOU por teste.
+Os scripts criam contas e registros de teste próprios (não alteram os dados do seed; as contas de teste ficam no banco) e mostra OK/FALHOU por teste.
 
 ## Site e API juntos (produção)
 
@@ -91,3 +118,11 @@ Depois de `npm run build` no front-end, o Express serve automaticamente `fronten
 - O mapa usa tiles do OpenStreetMap por enquanto. Na etapa da AWS, troca-se `MAP_STYLE` em
   `frontend/src/app/config.ts` pelo estilo do Amazon Location Service.
 - O worker do MapLibre é copiado para o site pelo `angular.json` (seção `assets`).
+
+## Fotos dos cards
+
+Cada vendedor pode ter uma foto (campo "URL da foto" em /admin: um endereço `https://...` ou um arquivo
+do site como `/img/vendedores/zé.jpg`). Sem foto do vendedor, o card usa a da categoria
+(`frontend/public/img/categorias/`, veja o LEIA-ME.txt de lá) e, por último, o emoji.
+
+Banco já criado antes desta versão? Rode uma vez: `psql -U postgres -d naesquina -f database/migracao_foto_url.sql`

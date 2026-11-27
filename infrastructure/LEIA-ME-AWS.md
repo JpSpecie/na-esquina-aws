@@ -79,3 +79,22 @@ só precisam ficar ligados durante o teste.
 Os templates passaram na validação do `cfn-lint`, o script das instâncias foi testado localmente (sintaxe, criação do
 banco com duas execuções simultâneas e o pacote rodando) e o dashboard tem JSON válido. A criação real na AWS só acontece
 na sua conta, então algum ajuste pode aparecer no primeiro `CREATE`. Mande-me o erro que eu corrijo.
+
+## Windows sem o comando `tar`
+Se aparecer "'tar' não é reconhecido", faça só o último comando do Passo 3 assim (dentro da pasta NaEsquina):
+```
+cd infrastructure
+npm install tar
+cd ..
+node infrastructure/empacotar.js
+```
+O resultado é o mesmo `naesquina.tar.gz`. (Os comandos anteriores, de compilar o site e instalar o backend, continuam iguais.)
+
+## Atualização: login, vendedores e carrinho
+
+O pacote `naesquina.tar.gz` passou a incluir `jsonwebtoken` e `bcryptjs` (rode `npm install --omit=dev` em `backend` antes de empacotar).
+O `application.yaml` agora gera sozinho o `JWT_SECRET` (hash de AdminKey + DbPassword), igual em todas as instâncias.
+Se a pilha `naesquina-application` já existia, atualize-a (Update stack com o novo `application.yaml`) e depois
+faça um *Instance refresh* no Auto Scaling Group para as instâncias baixarem o pacote novo.
+O banco novo (vazio) já é criado com as tabelas de usuários e pedidos; num RDS que já tem dados, rode
+`database/migracao_login_carrinho.sql` (por uma instância ou pelo seu computador, se o RDS estiver acessível).

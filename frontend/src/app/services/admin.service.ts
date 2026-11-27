@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_URL } from '../config';
 import { AvaliacaoAdmin, Produto, Vendedor, VendedorDetalhe } from '../models';
 
-export type DadosVendedor = Pick<Vendedor, 'nome' | 'descricao' | 'endereco' | 'latitude' | 'longitude' | 'horario' | 'telefone' | 'categoria_id'>;
+export type DadosVendedor = Pick<Vendedor, 'nome' | 'descricao' | 'endereco' | 'latitude' | 'longitude' | 'horario' | 'telefone' | 'foto_url' | 'categoria_id'>;
 export type DadosProduto = Pick<Produto, 'nome' | 'descricao' | 'preco' | 'disponivel'>;
 
 // Chamadas da área administrativa. A chave fica só na aba do navegador (sessionStorage).

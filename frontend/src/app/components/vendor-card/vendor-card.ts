@@ -11,7 +11,7 @@ import { StarRating } from '../star-rating/star-rating';
   template: `
     <a class="card" [routerLink]="['/vendedor', vendedor().id]">
       <span class="card-icone" aria-hidden="true">
-        <app-categoria-foto [nome]="vendedor().categoria" [icone]="vendedor().categoria_icone" />
+        <app-categoria-foto [nome]="vendedor().categoria" [icone]="vendedor().categoria_icone" [foto]="vendedor().foto_url" />
       </span>
       <span class="card-corpo">
         <h3>{{ vendedor().nome }}</h3>

@@ -3,8 +3,11 @@
 B=${1:-http://localhost:3000}; K=${2:-chave}
 ok=0; fail=0
 chk(){ if [ "$2" == "$3" ]; then echo "OK   $1 ($2)"; ok=$((ok+1)); else echo "FALHOU $1: esperado $3, veio $2"; fail=$((fail+1)); fi; }
-code(){ curl -s -o /tmp/resp.json -w '%{http_code}' "$@"; }
 J='Content-Type: application/json'
+# Desde o login/cadastro, toda a API (menos /health e /api/auth) exige token: cria uma conta de teste.
+EMAIL="teste_$RANDOM$RANDOM@exemplo.com"
+TOKEN=$(curl -s -X POST $B/api/auth/registro -H "$J" -d "{\"nome\":\"Teste Auto\",\"email\":\"$EMAIL\",\"senha\":\"senha12345\"}" | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+code(){ curl -s -o /tmp/resp.json -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$@"; }
 chk "GET /health" $(code $B/health) 200
 chk "GET categorias" $(code $B/api/categorias) 200
 chk "Criar vendedor sem chave" $(code -X POST $B/api/vendedores -H "$J" -d '{}') 401
@@ -17,6 +20,9 @@ ID=$(python3 -c "import json;print(json.load(open('/tmp/resp.json'))['id'])")
 chk "Editar vendedor" $(code -X PUT $B/api/vendedores/$ID -H "$J" -H "x-admin-key: $K" -d '{"nome":"Tapioca da Lapa 2","categoria_id":1,"latitude":-22.913,"longitude":-43.18}') 200
 chk "Buscar vendedor editado" $(code "$B/api/vendedores?q=Lapa%202") 200
 grep -q "Tapioca da Lapa 2" /tmp/resp.json && chk "Nome persistido" a a || chk "Nome persistido" a b
+chk "Foto com javascript: rejeitada" $(code -X PUT $B/api/vendedores/$ID -H "$J" -H "x-admin-key: $K" -d '{"nome":"Teste","categoria_id":1,"latitude":1,"longitude":1,"foto_url":"javascript:alert(1)"}') 400
+chk "Foto https salva" $(code -X PUT $B/api/vendedores/$ID -H "$J" -H "x-admin-key: $K" -d '{"nome":"Tapioca da Lapa 2","categoria_id":1,"latitude":-22.913,"longitude":-43.18,"foto_url":"https://images.unsplash.com/foto.jpg"}') 200
+grep -q '"foto_url":"https://images.unsplash.com/foto.jpg"' /tmp/resp.json && chk "foto_url devolvida" a a || chk "foto_url devolvida" a b
 chk "Editar inexistente" $(code -X PUT $B/api/vendedores/999999 -H "$J" -H "x-admin-key: $K" -d '{"nome":"Teste","categoria_id":1,"latitude":1,"longitude":1}') 404
 chk "Produto sem chave" $(code -X POST $B/api/vendedores/$ID/produtos -H "$J" -d '{"nome":"X","preco":1}') 401
 chk "Produto preço negativo" $(code -X POST $B/api/vendedores/$ID/produtos -H "$J" -H "x-admin-key: $K" -d '{"nome":"Tapioca","preco":-1}') 400

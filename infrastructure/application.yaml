@@ -1,82 +1,73 @@
-AWSTemplateFormatVersion: "2010-09-09"
+AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  NaEsquina - Camada de APLICACAO. Application Load Balancer,
-  Launch Template e Auto Scaling Group.
+  NaEsquina - Camada de APLICACAO. Application Load Balancer (health check /health), Launch Template
+  (Amazon Linux 2023, t3.micro), Auto Scaling Group (2 a 4 instancias, escala por CPU media de 50%)
+  nas sub-redes de aplicacao. Usa o LabInstanceProfile existente (nao cria IAM).
+  ATENCAO: ALB e EC2 COBRAM por hora enquanto existirem.
 
 Parameters:
   NetworkStackName:
     Type: String
-    Default: naesquina
-
+    Default: naesquina-network
   DatabaseStackName:
     Type: String
     Default: naesquina-database
-
   StorageStackName:
     Type: String
     Default: naesquina-storage
-
   PackageKey:
     Type: String
     Default: naesquina.tar.gz
-
+    Description: Nome do pacote enviado ao bucket S3.
   InstanceType:
     Type: String
     Default: t3.micro
-
   InstanceProfileName:
     Type: String
     Default: LabInstanceProfile
-
+    Description: Perfil que ja existe no Learner Lab (permite ler o S3).
   ImageId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
-
   MinSize:
     Type: Number
-    Default: 1
-
+    Default: 2
+    Description: Use 0 (junto com DesiredCapacity 0) para desligar os servidores fora dos testes.
   DesiredCapacity:
     Type: Number
-    Default: 1
-
+    Default: 2
   MaxSize:
     Type: Number
-    Default: 2
-
+    Default: 4
   DbUser:
     Type: String
     Default: postgres
-
   DbPassword:
     Type: String
     NoEcho: true
     MinLength: 12
     MaxLength: 64
-    AllowedPattern: "[a-zA-Z0-9]*"
-    Description: A mesma senha usada no database.yaml.
-
+    AllowedPattern: '[a-zA-Z0-9]*'
+    Description: A MESMA senha usada no database.yaml.
   AdminKey:
     Type: String
     NoEcho: true
     MinLength: 8
     MaxLength: 64
-    AllowedPattern: "[a-zA-Z0-9]*"
-    Description: Chave de acesso administrativo.
-
+    AllowedPattern: '[a-zA-Z0-9]*'
+    ConstraintDescription: Use 8 a 64 letras e numeros.
+    Description: Chave da area /admin (ADMIN_KEY). Nao use 1234 na nuvem.
   CertificateArn:
     Type: String
-    Default: ""
+    Default: ''
+    Description: ARN de um certificado do ACM. Vazio = somente HTTP (porta 80).
 
 Conditions:
-  UsaHttps: !Not [!Equals [!Ref CertificateArn, ""]]
-  SemHttps: !Equals [!Ref CertificateArn, ""]
+  UsaHttps: !Not [!Equals [!Ref CertificateArn, '']]
+  SemHttps: !Equals [!Ref CertificateArn, '']
 
 Resources:
-  # --------------------------------------------------
-  # BALANCEADOR DE CARGA
-  # --------------------------------------------------
-
+  # ------------------------------------------------------------ Balanceador
   LoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
@@ -84,21 +75,16 @@ Resources:
       Type: application
       Scheme: internet-facing
       IpAddressType: ipv4
-      Subnets:
-        - Fn::ImportValue: !Sub "${NetworkStackName}-PublicSubnetA"
-        - Fn::ImportValue: !Sub "${NetworkStackName}-PublicSubnetB"
+      Subnets: !Split [',', { 'Fn::ImportValue': !Sub '${NetworkStackName}-PublicSubnetIds' }]
       SecurityGroups:
-        - Fn::ImportValue: !Sub "${NetworkStackName}-AlbSecurityGroupId"
-      Tags:
-        - Key: Name
-          Value: naesquina-alb
+        - { 'Fn::ImportValue': !Sub '${NetworkStackName}-AlbSgId' }
+      Tags: [{ Key: Name, Value: naesquina-alb }]
 
   TargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
       Name: naesquina-tg
-      VpcId:
-        Fn::ImportValue: !Sub "${NetworkStackName}-VpcId"
+      VpcId: { 'Fn::ImportValue': !Sub '${NetworkStackName}-VpcId' }
       Protocol: HTTP
       Port: 3000
       TargetType: instance
@@ -108,11 +94,9 @@ Resources:
       HealthCheckTimeoutSeconds: 5
       HealthyThresholdCount: 2
       UnhealthyThresholdCount: 2
-      Matcher:
-        HttpCode: "200"
+      Matcher: { HttpCode: '200' }
       TargetGroupAttributes:
-        - Key: deregistration_delay.timeout_seconds
-          Value: "30"
+        - { Key: deregistration_delay.timeout_seconds, Value: '30' }
 
   ListenerHttpForward:
     Type: AWS::ElasticLoadBalancingV2::Listener
@@ -122,8 +106,7 @@ Resources:
       Port: 80
       Protocol: HTTP
       DefaultActions:
-        - Type: forward
-          TargetGroupArn: !Ref TargetGroup
+        - { Type: forward, TargetGroupArn: !Ref TargetGroup }
 
   ListenerHttpRedirect:
     Type: AWS::ElasticLoadBalancingV2::Listener
@@ -134,10 +117,7 @@ Resources:
       Protocol: HTTP
       DefaultActions:
         - Type: redirect
-          RedirectConfig:
-            Protocol: HTTPS
-            Port: "443"
-            StatusCode: HTTP_301
+          RedirectConfig: { Protocol: HTTPS, Port: '443', StatusCode: HTTP_301 }
 
   ListenerHttps:
     Type: AWS::ElasticLoadBalancingV2::Listener
@@ -150,13 +130,9 @@ Resources:
         - CertificateArn: !Ref CertificateArn
       SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
       DefaultActions:
-        - Type: forward
-          TargetGroupArn: !Ref TargetGroup
+        - { Type: forward, TargetGroupArn: !Ref TargetGroup }
 
-  # --------------------------------------------------
-  # MODELO DAS INSTANCIAS EC2
-  # --------------------------------------------------
-
+  # ------------------------------------------------------------ Servidores
   LaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
     Properties:
@@ -164,60 +140,42 @@ Resources:
       LaunchTemplateData:
         ImageId: !Ref ImageId
         InstanceType: !Ref InstanceType
-
         IamInstanceProfile:
           Name: !Ref InstanceProfileName
-
         SecurityGroupIds:
-          - Fn::ImportValue: !Sub "${NetworkStackName}-AppSecurityGroupId"
-
+          - { 'Fn::ImportValue': !Sub '${NetworkStackName}-AppSgId' }
         MetadataOptions:
           HttpTokens: required
           HttpEndpoint: enabled
-
         BlockDeviceMappings:
           - DeviceName: /dev/xvda
-            Ebs:
-              VolumeSize: 8
-              VolumeType: gp3
-              DeleteOnTermination: true
-
+            Ebs: { VolumeSize: 8, VolumeType: gp3, DeleteOnTermination: true }
         TagSpecifications:
           - ResourceType: instance
-            Tags:
-              - Key: Name
-                Value: naesquina-app
-
+            Tags: [{ Key: Name, Value: naesquina-app }]
         UserData:
           Fn::Base64: !Sub
             - |
               #!/bin/bash
               exec > >(tee /var/log/naesquina-userdata.log) 2>&1
-              set -euo pipefail
-              # 1. Instala os pacotes
+              set -x
+
+              # 1) Software (o repositorio do Amazon Linux 2023 fica no S3, acessivel pelo endpoint)
               dnf install -y nodejs20 || dnf install -y nodejs
               dnf install -y postgresql16 || dnf install -y postgresql15
 
-              # Verifica se a AWS CLI esta disponivel
-              command -v aws || {
-                echo "AWS CLI nao encontrado na instancia."
-                exit 1
-              }
-
-              # 2. Baixa o pacote do S3
+              # 2) Pacote da aplicacao vindo do S3 (tenta por ~10 min caso ainda nao tenha sido enviado)
               for i in $(seq 1 30); do
-                if aws s3 cp s3://${BUCKET}/${KEY} /tmp/naesquina.tar.gz; then
-                  break
-                fi
+                aws s3 cp s3://${BUCKET}/${KEY} /tmp/naesquina.tar.gz && break
                 sleep 20
               done
-
-              test -s /tmp/naesquina.tar.gz
-
               mkdir -p /opt/naesquina
               tar -xzf /tmp/naesquina.tar.gz -C /opt/naesquina
 
-              # 3. Configura as variaveis da aplicacao
+              # 3) Configuracao (segredos ficam so neste arquivo, com permissao restrita)
+              #    JWT_SECRET (assina os logins) sai de um hash das senhas do stack: assim e igual
+              #    em TODAS as instancias do Auto Scaling (login feito numa vale nas outras).
+              JWTSEC=$(echo -n "${ADMKEY}:${DBPASS}:naesquina-jwt" | sha256sum | cut -d' ' -f1)
               cat > /opt/naesquina/backend/.env <<'ENVEOF'
               PORT=3000
               DB_HOST=${DBHOST}
@@ -228,24 +186,17 @@ Resources:
               DB_SSL=true
               ADMIN_KEY=${ADMKEY}
               ENVEOF
-
+              echo "JWT_SECRET=$JWTSEC" >> /opt/naesquina/backend/.env
               chmod 600 /opt/naesquina/backend/.env
               chown -R ec2-user:ec2-user /opt/naesquina
 
-              # 4. Aguarda o banco de dados
-              export PGPASSWORD='${DBPASS}'
-              export PGSSLMODE=require
-
+              # 4) Cria tabelas e dados de demonstracao SO se o banco estiver vazio.
+              #    O lock impede que as duas instancias iniciais facam isso ao mesmo tempo.
+              export PGPASSWORD='${DBPASS}' PGSSLMODE=require
               for i in $(seq 1 30); do
-                if pg_isready -h ${DBHOST} -p 5432; then
-                  break
-                fi
+                pg_isready -h ${DBHOST} -p 5432 && break
                 sleep 10
               done
-
-              pg_isready -h ${DBHOST} -p 5432
-
-              # 5. Cria tabelas e dados iniciais, se necessario
               psql -h ${DBHOST} -U ${DBUSER} -d naesquina -v ON_ERROR_STOP=1 <<'SQLEOF'
               SELECT pg_advisory_lock(4242);
               SELECT to_regclass('public.vendedores') IS NULL AS vazio \gset
@@ -256,7 +207,7 @@ Resources:
               SELECT pg_advisory_unlock(4242);
               SQLEOF
 
-              # 6. Cria o servico da aplicacao
+              # 5) Servico
               cat > /etc/systemd/system/naesquina.service <<'UNITEOF'
               [Unit]
               Description=NaEsquina API
@@ -272,22 +223,14 @@ Resources:
               [Install]
               WantedBy=multi-user.target
               UNITEOF
-
               systemctl daemon-reload
               systemctl enable --now naesquina
-
-            - BUCKET:
-                Fn::ImportValue: !Sub "${StorageStackName}-BucketName"
+            - BUCKET: { 'Fn::ImportValue': !Sub '${StorageStackName}-BucketName' }
               KEY: !Ref PackageKey
-              DBHOST:
-                Fn::ImportValue: !Sub "${DatabaseStackName}-DbEndpoint"
+              DBHOST: { 'Fn::ImportValue': !Sub '${DatabaseStackName}-DbEndpoint' }
               DBUSER: !Ref DbUser
               DBPASS: !Ref DbPassword
               ADMKEY: !Ref AdminKey
-
-  # --------------------------------------------------
-  # AUTO SCALING
-  # --------------------------------------------------
 
   AutoScalingGroup:
     Type: AWS::AutoScaling::AutoScalingGroup
@@ -296,31 +239,18 @@ Resources:
       MinSize: !Ref MinSize
       MaxSize: !Ref MaxSize
       DesiredCapacity: !Ref DesiredCapacity
-
-      VPCZoneIdentifier:
-        - Fn::ImportValue: !Sub "${NetworkStackName}-AppSubnetA"
-        - Fn::ImportValue: !Sub "${NetworkStackName}-AppSubnetB"
-
+      VPCZoneIdentifier: !Split [',', { 'Fn::ImportValue': !Sub '${NetworkStackName}-AppSubnetIds' }]
       LaunchTemplate:
         LaunchTemplateId: !Ref LaunchTemplate
         Version: !GetAtt LaunchTemplate.LatestVersionNumber
-
-      TargetGroupARNs:
-        - !Ref TargetGroup
-
+      TargetGroupARNs: [!Ref TargetGroup]
       HealthCheckType: ELB
       HealthCheckGracePeriod: 420
-
       MetricsCollection:
         - Granularity: 1Minute
-
       Tags:
-        - Key: Name
-          Value: naesquina-app
-          PropagateAtLaunch: true
-        - Key: Projeto
-          Value: NaEsquina
-          PropagateAtLaunch: true
+        - { Key: Name, Value: naesquina-app, PropagateAtLaunch: true }
+        - { Key: Projeto, Value: NaEsquina, PropagateAtLaunch: true }
 
   CpuScalingPolicy:
     Type: AWS::AutoScaling::ScalingPolicy
@@ -333,31 +263,20 @@ Resources:
           PredefinedMetricType: ASGAverageCPUUtilization
         TargetValue: 50
 
-# --------------------------------------------------
-# SAIDAS
-# --------------------------------------------------
-
 Outputs:
   AppUrl:
     Description: Endereco publico do NaEsquina
     Value: !Sub
-      - "${Esquema}://${LoadBalancer.DNSName}"
+      - ${Esquema}://${LoadBalancer.DNSName}
       - Esquema: !If [UsaHttps, https, http]
-
   AlbDnsName:
     Value: !GetAtt LoadBalancer.DNSName
-
   LoadBalancerFullName:
     Value: !GetAtt LoadBalancer.LoadBalancerFullName
-    Export:
-      Name: !Sub "${AWS::StackName}-AlbFullName"
-
+    Export: { Name: !Sub '${AWS::StackName}-AlbFullName' }
   TargetGroupFullName:
     Value: !GetAtt TargetGroup.TargetGroupFullName
-    Export:
-      Name: !Sub "${AWS::StackName}-TgFullName"
-
+    Export: { Name: !Sub '${AWS::StackName}-TgFullName' }
   AutoScalingGroupName:
     Value: !Ref AutoScalingGroup
-    Export:
-      Name: !Sub "${AWS::StackName}-AsgName"
+    Export: { Name: !Sub '${AWS::StackName}-AsgName' }

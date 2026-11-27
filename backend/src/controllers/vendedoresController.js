@@ -4,7 +4,7 @@ const pool = require('../config/db');
 const SELECT_VENDEDOR = `
   SELECT v.id, v.nome, v.descricao, v.endereco,
          v.latitude::float8 AS latitude, v.longitude::float8 AS longitude,
-         v.horario, v.telefone,
+         v.horario, v.telefone, v.foto_url,
          c.id AS categoria_id, c.nome AS categoria, c.icone AS categoria_icone,
          COALESCE(ROUND(AVG(a.nota)::numeric, 1), 0)::float8 AS media,
          COUNT(a.id)::int AS total_avaliacoes
@@ -91,9 +91,9 @@ async function criar(req, res, next) {
   try {
     const v = req.vendedor;
     const { rows } = await pool.query(
-      `INSERT INTO vendedores (nome, descricao, endereco, categoria_id, latitude, longitude, horario, telefone)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [v.nome, v.descricao, v.endereco, v.categoriaId, v.latitude, v.longitude, v.horario, v.telefone]
+      `INSERT INTO vendedores (nome, descricao, endereco, categoria_id, latitude, longitude, horario, telefone, foto_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [v.nome, v.descricao, v.endereco, v.categoriaId, v.latitude, v.longitude, v.horario, v.telefone, v.fotoUrl]
     );
     const { rows: novo } = await pool.query(`${SELECT_VENDEDOR} WHERE v.id = $1 GROUP BY v.id, c.id`, [rows[0].id]);
     res.status(201).json(novo[0]);
@@ -108,9 +108,9 @@ async function atualizar(req, res, next) {
     const v = req.vendedor;
     const { rowCount } = await pool.query(
       `UPDATE vendedores
-          SET nome=$1, descricao=$2, endereco=$3, categoria_id=$4, latitude=$5, longitude=$6, horario=$7, telefone=$8
-        WHERE id=$9`,
-      [v.nome, v.descricao, v.endereco, v.categoriaId, v.latitude, v.longitude, v.horario, v.telefone, req.params.id]
+          SET nome=$1, descricao=$2, endereco=$3, categoria_id=$4, latitude=$5, longitude=$6, horario=$7, telefone=$8, foto_url=$9
+        WHERE id=$10`,
+      [v.nome, v.descricao, v.endereco, v.categoriaId, v.latitude, v.longitude, v.horario, v.telefone, v.fotoUrl, req.params.id]
     );
     if (rowCount === 0) {
       const e = new Error('Vendedor não encontrado');
@@ -139,4 +139,4 @@ async function remover(req, res, next) {
   }
 }
 
-module.exports = { listar, obter, criar, atualizar, remover };
+module.exports = { listar, obter, criar, atualizar, remover, SELECT_VENDEDOR };

@@ -1,0 +1,1 @@
+var e={recebido:`Recebido`,preparando:`Em preparo`,pronto:`Pronto para retirar`,entregue:`Entregue`,cancelado:`Cancelado`};export{e as t};

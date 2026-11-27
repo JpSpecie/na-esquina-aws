@@ -10,6 +10,10 @@ const categoriasRoutes = require('./routes/categoriasRoutes');
 const avaliacoesRoutes = require('./routes/avaliacoesRoutes');
 const produtosRoutes = require('./routes/produtosRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const authRoutes = require('./routes/authRoutes');
+const pedidosRoutes = require('./routes/pedidosRoutes');
+const meuNegocioRoutes = require('./routes/meuNegocioRoutes');
+const { autenticar } = require('./middlewares/auth');
 const { notFound, errorHandler } = require('./middlewares/errorHandler');
 
 const app = express();
@@ -33,11 +37,16 @@ app.use(express.json({ limit: '100kb' }));
 
 // /health fica na raiz (usado pelo ALB)
 app.use('/', healthRoutes);
-app.use('/api/vendedores', vendedoresRoutes);
-app.use('/api/categorias', categoriasRoutes);
-app.use('/api/avaliacoes', avaliacoesRoutes);
-app.use('/api/produtos', produtosRoutes);
-app.use('/api/admin', adminRoutes);
+
+// Login e cadastro são as únicas rotas da API abertas. O resto exige estar logado.
+app.use('/api/auth', authRoutes);
+app.use('/api/vendedores', autenticar, vendedoresRoutes);
+app.use('/api/categorias', categoriasRoutes); // pública: o cadastro de vendedor precisa listar as categorias
+app.use('/api/avaliacoes', autenticar, avaliacoesRoutes);
+app.use('/api/produtos', autenticar, produtosRoutes);
+app.use('/api/pedidos', autenticar, pedidosRoutes);
+app.use('/api/meu-negocio', autenticar, meuNegocioRoutes);
+app.use('/api/admin', autenticar, adminRoutes);
 
 // API desconhecida devolve JSON 404 (não cai no front-end)
 app.use('/api', notFound);
@@ -58,6 +67,10 @@ if (pastaSite) {
 
 app.use(notFound);
 app.use(errorHandler);
+
+if (!process.env.JWT_SECRET) {
+  console.warn('AVISO: JWT_SECRET não configurada. Login e cadastro ficam desativados.');
+}
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`NaEsquina API rodando na porta ${PORT}`);

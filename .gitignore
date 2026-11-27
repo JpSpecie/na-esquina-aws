@@ -1,4 +1,5 @@
-node_modules
-dist
-.angular
+node_modules/
 .env
+dist/
+.angular/
+*.log

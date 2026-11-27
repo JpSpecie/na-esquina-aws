@@ -1,0 +1,26 @@
+<div class="container pagina estreita">
+  <section class="bloco auth-bloco" aria-labelledby="t-login">
+    <p class="eyebrow">Bem-vindo de volta</p>
+    <h1 id="t-login">Entrar no <em>NaEsquina</em></h1>
+    <p class="suave auth-intro">Entre para ver os vendedores perto de você, montar seu carrinho e acompanhar seus pedidos.</p>
+
+    <form (submit)="entrar($event)" novalidate>
+      <div class="campo">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="email" maxlength="120" [value]="email()" (input)="email.set($any($event.target).value)" />
+      </div>
+      <div class="campo">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" autocomplete="current-password" maxlength="200" [value]="senha()" (input)="senha.set($any($event.target).value)" />
+      </div>
+
+      @if (erro()) {
+        <p class="aviso-erro" role="alert">{{ erro() }}</p>
+      }
+
+      <button type="submit" class="botao largo" [disabled]="ocupado()">{{ ocupado() ? 'Entrando…' : 'Entrar' }}</button>
+    </form>
+
+    <p class="auth-troca">Ainda não tem conta? <a routerLink="/cadastro">Criar conta</a></p>
+  </section>
+</div>

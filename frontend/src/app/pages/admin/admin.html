@@ -71,6 +71,11 @@
               <input id="v-hor" type="text" maxlength="80" [value]="f.horario" (input)="campoVendedor('horario', $any($event.target).value)" />
             </div>
             <div class="campo cheio">
+              <label for="v-foto">URL da foto (opcional)</label>
+              <input id="v-foto" type="url" maxlength="500" placeholder="https://images.unsplash.com/..." [value]="f.foto_url" (input)="campoVendedor('foto_url', $any($event.target).value)" />
+              <span class="suave contador">Cole o endereço de uma imagem (https://) ou um arquivo do site (/img/...). Sem foto, usa a da categoria.</span>
+            </div>
+            <div class="campo cheio">
               <label for="v-desc">Descrição</label>
               <textarea id="v-desc" rows="3" maxlength="1000" [value]="f.descricao" (input)="campoVendedor('descricao', $any($event.target).value)"></textarea>
             </div>

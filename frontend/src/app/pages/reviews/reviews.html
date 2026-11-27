@@ -17,6 +17,7 @@
 
     <section class="bloco" aria-labelledby="titulo-form">
       <h2 id="titulo-form">Deixe sua avaliação</h2>
+      <p class="suave dica">Sua avaliação aparece com o nome da sua conta.</p>
 
       <form (submit)="enviar($event)" novalidate>
         <fieldset class="nota">
@@ -28,11 +29,6 @@
             }
           </div>
         </fieldset>
-
-        <div class="campo">
-          <label for="autor">Seu nome</label>
-          <input id="autor" type="text" maxlength="80" autocomplete="name" [value]="autor()" (input)="autor.set($any($event.target).value)" />
-        </div>
 
         <div class="campo">
           <label for="comentario">Comentário (opcional)</label>
